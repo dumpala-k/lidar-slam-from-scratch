@@ -1,0 +1,21 @@
+{
+  "ATE_m": 1.6275140121498444,
+  "RPE_t_m": 0.07064206941196041,
+  "RPE_r_deg": 0.05240251713307751,
+  "drift_t_pct": 0.28229491033065107,
+  "drift_r_deg_per_100m": 0.12231251459358815,
+  "fps": 1.0495743906328325,
+  "mean_icp_iters": 29.22,
+  "config": {
+    "frames": 400,
+    "out": "docs/day2/kiss_icp/seed0",
+    "seed": 0,
+    "ground_z": null,
+    "method": "kiss",
+    "no_adaptive": false,
+    "no_kernel": false,
+    "ramp": 30,
+    "jitter": 0.1,
+    "no_plot": false
+  }
+}

@@ -29,6 +29,23 @@ def yaw_matrix(yaw: float, pitch: float = 0.0, roll: float = 0.0) -> np.ndarray:
     return Rz @ Ry @ Rx
 
 
+def orthonormalize(T: np.ndarray) -> np.ndarray:
+    """Project the rotation block onto SO(3) (nearest rotation in Frobenius norm, via SVD).
+
+    Needed whenever poses are composed recursively: the constant-velocity model
+    T_{k-1} (T_{k-2}^-1 T_{k-1}) amplifies round-off geometrically (~2.4x per frame), so without
+    this the "rotations" become scalings after ~40 frames and the map blows up.
+    """
+    U, _, Vt = np.linalg.svd(T[:3, :3])
+    R = U @ Vt
+    if np.linalg.det(R) < 0:
+        U[:, -1] *= -1
+        R = U @ Vt
+    out = T.copy()
+    out[:3, :3] = R
+    return out
+
+
 def rotation_angle(R: np.ndarray) -> float:
     return float(np.arccos(np.clip((np.trace(R) - 1) / 2, -1.0, 1.0)))
 

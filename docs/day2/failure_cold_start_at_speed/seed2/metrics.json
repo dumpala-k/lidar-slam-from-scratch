@@ -1,0 +1,21 @@
+{
+  "ATE_m": 11.129402611008365,
+  "RPE_t_m": 0.25346017753695227,
+  "RPE_r_deg": 0.2000788789654049,
+  "drift_t_pct": 0.5918508691100963,
+  "drift_r_deg_per_100m": 0.3392973578751705,
+  "fps": 1.0432463908535394,
+  "mean_icp_iters": 29.1125,
+  "config": {
+    "frames": 400,
+    "out": "docs/day2/failure_cold_start_at_speed/seed2",
+    "seed": 2,
+    "ground_z": null,
+    "method": "kiss",
+    "no_adaptive": false,
+    "no_kernel": false,
+    "ramp": 0,
+    "jitter": 0.1,
+    "no_plot": true
+  }
+}

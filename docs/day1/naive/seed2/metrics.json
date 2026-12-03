@@ -1,0 +1,21 @@
+{
+  "ATE_m": 10.288693672934906,
+  "RPE_t_m": 0.1820983301687945,
+  "RPE_r_deg": 0.11294033001876425,
+  "drift_t_pct": 3.989890014093163,
+  "drift_r_deg_per_100m": 2.1170453883363374,
+  "fps": 1.2144229282921282,
+  "mean_icp_iters": 16.649122807017545,
+  "config": {
+    "frames": 400,
+    "out": "docs/day1/naive/seed2",
+    "seed": 2,
+    "ground_z": null,
+    "method": "scan2scan",
+    "no_adaptive": false,
+    "no_kernel": false,
+    "ramp": 30,
+    "jitter": 0.1,
+    "no_plot": true
+  }
+}

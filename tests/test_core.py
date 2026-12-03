@@ -34,7 +34,9 @@ def test_voxel_downsample_one_per_voxel():
 def test_simulator_trajectory_is_closed_loop():
     poses = loop_trajectory(400)
     steps = np.linalg.norm(np.diff(poses[:, :3, 3], axis=0), axis=1)
-    assert steps.std() < 0.05 * steps.mean()  # constant speed
+    assert steps[0] < 0.01  # starts from rest
+    cruise = steps[40:]
+    assert cruise.std() < 0.05 * cruise.mean()  # then constant speed
     # laps=1.15 => some late frame comes back within a few metres of the start
     d0 = np.linalg.norm(poses[300:, :3, 3] - poses[0, :3, 3], axis=1)
     assert d0.min() < 2.0
@@ -50,15 +52,17 @@ def test_icp_exact_on_unpatterned_cloud():
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_icp_recovers_motion_between_real_scans(seed):
-    # Known Day-1 limitation: point-to-point ICP on sensor-fixed beam patterns mis-estimates
-    # forward motion by ~8-11 cm/frame. Day 2 (KISS-ICP scan-to-map) must tighten this bound.
+    # Known Day-1 limitation: scan-to-scan point-to-point ICP on sensor-fixed beam patterns is
+    # biased along the direction of travel (up to ~15 cm/frame). Day 2's scan-to-map fixes it
+    # (see tests/test_kiss_icp.py).
     sim = Simulator(seed=seed)
     gt = sim.sensor_poses(loop_trajectory(400, seed=seed))
     i = 37
     # Ground removed: with ground, sensor-fixed scan rings bias naive ICP toward zero motion (see README).
     a, b = (voxel_downsample(s[s[:, 2] > -1.5], 0.5) for s in (sim.scan(gt[i]), sim.scan(gt[i + 1])))
     T_true = inv(gt[i]) @ gt[i + 1]
-    res = icp_point_to_point(b, a, np.eye(4), max_corr_dist=1.0)
+    T_cv = inv(gt[i - 1]) @ gt[i]  # constant-velocity prediction, as the odometry uses
+    res = icp_point_to_point(b, a, T_cv, max_corr_dist=1.0)
     E = inv(T_true) @ res.T
     assert np.linalg.norm(E[:3, 3]) < 0.15
     assert np.rad2deg(rotation_angle(E[:3, :3])) < 0.3

@@ -1,0 +1,21 @@
+{
+  "ATE_m": 3.0244421824300436,
+  "RPE_t_m": 0.07774348319517412,
+  "RPE_r_deg": 0.05274260170255536,
+  "drift_t_pct": 0.3397832507305678,
+  "drift_r_deg_per_100m": 0.14932824193459726,
+  "fps": 1.0534233314605252,
+  "mean_icp_iters": 27.9075,
+  "config": {
+    "frames": 400,
+    "out": "docs/day2/ablation_fixed_threshold/seed2",
+    "seed": 2,
+    "ground_z": null,
+    "method": "kiss",
+    "no_adaptive": true,
+    "no_kernel": false,
+    "ramp": 30,
+    "jitter": 0.1,
+    "no_plot": true
+  }
+}

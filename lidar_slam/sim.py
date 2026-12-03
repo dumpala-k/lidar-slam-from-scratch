@@ -101,8 +101,17 @@ def make_city(seed: int = 0, block: float = 120.0, road_half_width: float = 7.0)
 
 
 def loop_trajectory(n_frames: int = 400, block: float = 120.0, corner_radius: float = 12.0,
-                    laps: float = 1.15, seed: int = 0) -> np.ndarray:
+                    laps: float = 1.15, seed: int = 0, ramp_frames: int = 30,
+                    jitter_deg: float = 0.1) -> np.ndarray:
     """Smooth rounded-square loop (slightly more than one lap => revisits the start).
+
+    The vehicle starts at rest and accelerates smoothly to cruise speed over `ramp_frames`, as in
+    real recordings. `ramp_frames=0` starts at full speed, which makes the cold start degenerate
+    for point-to-point ICP (see README, Day 2).
+
+    `jitter_deg` adds suspension vibration: AR(1) pitch/roll noise (std in degrees, correlation 0.7
+    per frame). Real platforms vibrate; a perfectly smooth attitude makes the ground ring pattern
+    unrealistically stable from frame to frame (see README, Day 2).
 
     Returns (N, 4, 4) world-from-vehicle poses. Small pitch/roll/z bumps make it truly 6-DoF.
     """
@@ -111,7 +120,16 @@ def loop_trajectory(n_frames: int = 400, block: float = 120.0, corner_radius: fl
     straight = 2 * half
     arc = 0.5 * np.pi * corner_radius
     perim = 4 * (straight + arc)
-    s_all = np.linspace(0, laps * perim, n_frames, endpoint=False)
+    # speed profile: smoothstep ramp from 0 to cruise speed, then constant
+    k = np.arange(n_frames, dtype=float)
+    if ramp_frames > 0:
+        u = np.clip(k / ramp_frames, 0, 1)
+        speed = u * u * (3 - 2 * u)
+    else:
+        speed = np.ones(n_frames)
+    speed[0] = 0.0
+    dist = np.cumsum(speed)
+    s_all = dist / dist[-1] * laps * perim * (n_frames - 1) / n_frames
 
     def point(s):
         s = s % perim
@@ -130,14 +148,40 @@ def loop_trajectory(n_frames: int = 400, block: float = 120.0, corner_radius: fl
                       [np.sin(k * np.pi / 2), np.cos(k * np.pi / 2)]])
         return R @ p, yaw + k * np.pi / 2
 
+    # Continuous-curvature path: sample the rounded square densely, then low-pass filter it
+    # (circular Gaussian, sigma ~6 m). Real vehicles steer in gradually; a straight-to-arc
+    # junction would make the yaw rate jump from 0 to ~6 deg/frame in a single frame.
+    ds = 0.25
+    s_dense = np.arange(0, perim, ds)
+    xy_dense = np.array([point(si)[0] for si in s_dense])
+    sig = 6.0 / ds
+    kx = np.arange(-int(4 * sig), int(4 * sig) + 1)
+    kern = np.exp(-0.5 * (kx / sig) ** 2)
+    kern /= kern.sum()
+    pad = len(kx) // 2
+    xy_pad = np.concatenate([xy_dense[-pad:], xy_dense, xy_dense[:pad]])
+    xy_s = np.stack([np.convolve(xy_pad[:, d], kern, mode="valid") for d in range(2)], 1)
+    tang = np.roll(xy_s, -1, 0) - np.roll(xy_s, 1, 0)
+    yaw_dense = np.unwrap(np.arctan2(tang[:, 1], tang[:, 0]))
+    yaw_dense = np.concatenate([yaw_dense, yaw_dense[:1] + 2 * np.pi])
+    xy_s = np.concatenate([xy_s, xy_s[:1]])
+    s_ext = np.append(s_dense, perim)
+
     poses = np.empty((n_frames, 4, 4))
     bump_phase = rng.uniform(0, 2 * np.pi, 3)
+    a = 0.7
+    jit = np.zeros((n_frames, 2))
+    for i in range(1, n_frames):
+        jit[i] = a * jit[i - 1] + np.sqrt(1 - a * a) * rng.normal(0, np.deg2rad(jitter_deg), 2)
     for i, s in enumerate(s_all):
-        xy, yaw = point(s)
+        lap, sm = divmod(s, perim)
+        x = np.interp(sm, s_ext, xy_s[:, 0])
+        y = np.interp(sm, s_ext, xy_s[:, 1])
+        yaw = np.interp(sm, s_ext, yaw_dense) + 2 * np.pi * lap
         z = 0.05 * np.sin(s / 7.0 + bump_phase[0])
-        pitch = np.deg2rad(0.6) * np.sin(s / 11.0 + bump_phase[1])
-        roll = np.deg2rad(0.4) * np.sin(s / 9.0 + bump_phase[2])
-        poses[i] = se3(yaw_matrix(yaw, pitch, roll), np.array([xy[0], xy[1], z]))
+        pitch = np.deg2rad(0.6) * np.sin(s / 11.0 + bump_phase[1]) + jit[i, 0]
+        roll = np.deg2rad(0.4) * np.sin(s / 9.0 + bump_phase[2]) + jit[i, 1]
+        poses[i] = se3(yaw_matrix(yaw, pitch, roll), np.array([x, y, z]))
     return poses
 
 
@@ -195,13 +239,12 @@ class Simulator:
         self._dirs = _beam_directions(self.cfg)
         self._rng = np.random.default_rng(self.seed)
 
-    def scan(self, T_world_vehicle: np.ndarray) -> np.ndarray:
+    def scan(self, T_world_sensor: np.ndarray) -> np.ndarray:
         """Simulate one (instantaneous, i.e. not yet skewed) scan. Returns (N, 3) in sensor frame.
 
-        The sensor frame is the vehicle frame raised by `mount_height`; poses refer to the sensor.
+        Takes the pose of the *sensor* (see `sensor_poses`), which is what odometry estimates.
         """
-        R, t = T_world_vehicle[:3, :3], T_world_vehicle[:3, 3]
-        origin = t + R @ np.array([0.0, 0.0, self.cfg.mount_height])
+        R, origin = T_world_sensor[:3, :3], T_world_sensor[:3, 3]
         dirs_w = self._dirs @ R.T
         rng_ = raycast(self.world, origin, dirs_w, self.cfg.max_range)
         keep = np.isfinite(rng_) & (rng_ > self.cfg.min_range)

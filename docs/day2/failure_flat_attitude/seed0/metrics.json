@@ -1,0 +1,21 @@
+{
+  "ATE_m": 1.0114810662814497,
+  "RPE_t_m": 0.04642693021686246,
+  "RPE_r_deg": 0.04577876463976959,
+  "drift_t_pct": 0.19395588645100356,
+  "drift_r_deg_per_100m": 0.15321219705096886,
+  "fps": 1.0558796164301785,
+  "mean_icp_iters": 27.4325,
+  "config": {
+    "frames": 400,
+    "out": "docs/day2/failure_flat_attitude/seed0",
+    "seed": 0,
+    "ground_z": null,
+    "method": "kiss",
+    "no_adaptive": false,
+    "no_kernel": false,
+    "ramp": 30,
+    "jitter": 0.0,
+    "no_plot": false
+  }
+}

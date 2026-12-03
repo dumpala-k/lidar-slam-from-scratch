@@ -1,0 +1,21 @@
+{
+  "ATE_m": 31.188865155359434,
+  "RPE_t_m": 1.6932710530605544,
+  "RPE_r_deg": 1.511213970128846,
+  "drift_t_pct": 30.907782307907016,
+  "drift_r_deg_per_100m": 10.921617682388945,
+  "fps": 0.9114473413100544,
+  "mean_icp_iters": 85.8,
+  "config": {
+    "frames": 400,
+    "out": "docs/day2/ablation_no_kernel/seed2",
+    "seed": 2,
+    "ground_z": null,
+    "method": "kiss",
+    "no_adaptive": false,
+    "no_kernel": true,
+    "ramp": 30,
+    "jitter": 0.1,
+    "no_plot": true
+  }
+}
